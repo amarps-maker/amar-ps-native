@@ -7,8 +7,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -19,6 +21,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.util.Locale
+import java.util.UUID
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
@@ -32,6 +35,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         tts = TextToSpeech(this, this)
         requestRuntimePermissions()
+        requestExactAlarmPermissionIfNeeded()
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -61,27 +65,48 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     fun speakText(text: String) {
         if (isTtsReady && text.isNotBlank()) {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "amarps_tts")
+            val utteranceId = UUID.randomUUID().toString()
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         }
     }
 
     fun scheduleAlarm(triggerAtMillis: Long, title: String, message: String, requestCode: Int) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, AlarmReceiver::class.java).apply {
-            putExtra("title", title)
-            putExtra("message", message)
+        val safeTriggerTime = if (triggerAtMillis <= System.currentTimeMillis()) {
+            System.currentTimeMillis() + 1000L
+        } else {
+            triggerAtMillis
         }
+
+        val intent = Intent(this, AlarmReceiver::class.java).apply {
+            action = "com.amarps.app.ACTION_REMINDER_ALARM"
+            putExtra("title", title.ifBlank { "Amar PS Reminder" })
+            putExtra("message", message.ifBlank { "আপনার নির্ধারিত রিমাইন্ডারের সময় হয়েছে।" })
+        }
+
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pendingIntent = PendingIntent.getBroadcast(this, requestCode, intent, flags)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    safeTriggerTime,
+                    pendingIntent
+                )
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    safeTriggerTime,
+                    pendingIntent
+                )
             }
         } else {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                safeTriggerTime,
+                pendingIntent
+            )
         }
     }
 
@@ -96,6 +121,21 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         if (permissions.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 1001)
+        }
+    }
+
+    private fun requestExactAlarmPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
+                try {
+                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -116,7 +156,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun setReminder(triggerAtMillis: Long, title: String, message: String, id: Int) {
             runOnUiThread {
-                scheduleAlarm(triggerAtMillis, title, message, id)
+                val safeId = if (id == 0) (System.currentTimeMillis() % Int.MAX_VALUE).toInt() else id
+                scheduleAlarm(triggerAtMillis, title, message, safeId)
             }
         }
     }
