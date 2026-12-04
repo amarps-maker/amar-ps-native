@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "807098496461",
+    "project_id": "amar-ps-ca4f1",
+    "storage_bucket": "amar-ps-ca4f1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:807098496461:android:7a7e34460fa81e58864084",
+        "android_client_info": {
+          "package_name": "com.amarps.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpL_cKdKwlCMxG8ej41oTxiSun_zQttnM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
