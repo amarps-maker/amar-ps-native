@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -20,20 +19,15 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import java.util.Locale
-import java.util.UUID
 
-class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
+class MainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
-    private var tts: TextToSpeech? = null
-    private var isTtsReady = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        tts = TextToSpeech(this, this)
         requestRuntimePermissions()
         requestExactAlarmPermissionIfNeeded()
 
@@ -50,24 +44,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         setContentView(webView)
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val bnLocale = Locale("bn", "BD")
-            val result = tts?.setLanguage(bnLocale)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.language = Locale.US
-            }
-            isTtsReady = true
-        }
-    }
-
-    fun speakText(text: String) {
-        if (isTtsReady && text.isNotBlank()) {
-            val utteranceId = UUID.randomUUID().toString()
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        }
     }
 
     fun scheduleAlarm(triggerAtMillis: Long, title: String, message: String, requestCode: Int) {
@@ -139,18 +115,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
-        super.onDestroy()
-    }
-
     inner class AndroidBridge(private val context: Context) {
         @JavascriptInterface
         fun speak(text: String) {
-            runOnUiThread {
-                speakText(text)
-            }
+            // ভয়েস অপশন বাদ দেওয়া হয়েছে
         }
 
         @JavascriptInterface
