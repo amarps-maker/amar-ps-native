@@ -63,26 +63,18 @@ class MainActivity : ComponentActivity() {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pendingIntent = PendingIntent.getBroadcast(this, requestCode, intent, flags)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    safeTriggerTime,
-                    pendingIntent
-                )
-            } else {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    safeTriggerTime,
-                    pendingIntent
-                )
-            }
+        val showIntent = PendingIntent.getActivity(
+            this,
+            requestCode,
+            Intent(this, MainActivity::class.java),
+            flags
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            val alarmClockInfo = AlarmManager.AlarmClockInfo(safeTriggerTime, showIntent)
+            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
         } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                safeTriggerTime,
-                pendingIntent
-            )
+            alarmManager.setExact(AlarmManager.RTC_WAKEUP, safeTriggerTime, pendingIntent)
         }
     }
 
@@ -118,7 +110,6 @@ class MainActivity : ComponentActivity() {
     inner class AndroidBridge(private val context: Context) {
         @JavascriptInterface
         fun speak(text: String) {
-            // ভয়েস অপশন বাদ দেওয়া হয়েছে
         }
 
         @JavascriptInterface
